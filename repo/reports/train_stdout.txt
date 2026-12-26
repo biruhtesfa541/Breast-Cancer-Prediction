@@ -1,0 +1,15 @@
+LR-L2 (all 30) 0.9621 0.9512 {'clf__C': 1}
+LR-L1 (sparse) 0.9551 0.9639 {'clf__C': 1}
+LR-L2 (corr-filtered) 0.9608 0.9756 {'clf__C': 0.3}
+Decision tree 0.8967 0.8831 {'clf__max_depth': 2, 'clf__min_samples_leaf': 5}
+Random forest 0.9371 0.95 {'clf__max_depth': 8, 'clf__min_samples_leaf': 1}
+Gradient boosting 0.9442 0.95 {'clf__learning_rate': 0.1, 'clf__max_depth': 2, 'clf__n_estimators': 200}
+SVM (RBF) 0.9617 0.963 {'clf__C': 10, 'clf__gamma': 'scale'}
+                   model   cv_f1  cv_f1_sd  cv_auc  test_f1  test_recall  test_precision
+0         LR-L2 (all 30)  0.9621    0.0199  0.9955   0.9512       0.9286          0.9750
+1         LR-L1 (sparse)  0.9551    0.0220  0.9925   0.9639       0.9524          0.9756
+2  LR-L2 (corr-filtered)  0.9608    0.0136  0.9931   0.9756       0.9524          1.0000
+3          Decision tree  0.8967    0.0386  0.9449   0.8831       0.8095          0.9714
+4          Random forest  0.9371    0.0348  0.9890   0.9500       0.9048          1.0000
+5      Gradient boosting  0.9442    0.0313  0.9899   0.9500       0.9048          1.0000
+6              SVM (RBF)  0.9617    0.0174  0.9946   0.9630       0.9286          1.0000

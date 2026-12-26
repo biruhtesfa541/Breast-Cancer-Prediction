@@ -1,0 +1,278 @@
+<title>Tumour prediction dashboard</title>
+<meta name="claude:search" content="Interactive dashboard for a breast tumour classifier trained on the Wisconsin diagnostic dataset. Browse 114 held-out patients, see predicted probability of malignancy, which measurements drove it, try what-if changes, and move the decision threshold to see errors change. Clinical decision-support prototype, logistic regression.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: summary strip on top, patient explorer (list + detail), threshold explorer, then global model view. */
+:root{
+  --bg:#f5f7f9; --surface:#ffffff; --ink:#16202a; --muted:#5b6773; --line:#dfe5ea; --soft:#eef2f5;
+  --benign:#257de0; --malign:#f47230; --malign-ink:#b8470f; --benign-ink:#1a5fb0; --warn:#9a6a00; --warn-bg:#fff4d6;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f161d; --surface:#17212b; --ink:#e8eef3; --muted:#9aa8b5; --line:#2a3744; --soft:#1e2a35;
+  --benign:#338ced; --malign:#e76624; --malign-ink:#f59a6b; --benign-ink:#7db8f5; --warn:#f2c14e; --warn-bg:#3a2f12; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f161d; --surface:#17212b; --ink:#e8eef3; --muted:#9aa8b5; --line:#2a3744; --soft:#1e2a35;
+  --benign:#338ced; --malign:#e76624; --malign-ink:#f59a6b; --benign-ink:#7db8f5; --warn:#f2c14e; --warn-bg:#3a2f12; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45;
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1{font-size:22px;font-weight:600;margin:0;text-wrap:balance}
+h2{font-size:15px;font-weight:600;margin:0 0 2px}
+.sub{color:var(--muted);margin:0;font-size:13px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:flex-end}
+.notice{background:var(--warn-bg);color:var(--warn);border-radius:6px;padding:8px 12px;font-size:12.5px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.kpi{padding:12px 16px;border-right:1px solid var(--line)} .kpi:last-child{border-right:0}
+.kpi b{display:block;font-family:var(--mono);font-size:24px;font-weight:500}
+.kpi span{font-size:12px;color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.grid2{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--benign);outline-offset:2px}
+.list{max-height:610px;overflow:auto;border-top:1px solid var(--line);margin:0 -16px -16px;padding:0}
+.row{display:grid;grid-template-columns:86px 1fr 62px;align-items:center;gap:8px;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;font:inherit;text-align:left;padding:8px 16px;cursor:pointer}
+.row:hover{background:var(--soft)} .row[aria-selected="true"]{background:var(--soft);box-shadow:inset 3px 0 0 var(--ink)}
+.row .bar{height:6px;background:var(--soft);border-radius:3px;position:relative;overflow:hidden}
+.row .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.tag{font-size:11.5px;font-weight:600;border-radius:4px;padding:1px 6px;display:inline-block}
+.tag.m{background:color-mix(in srgb,var(--malign) 18%,transparent);color:var(--malign-ink)}
+.tag.b{background:color-mix(in srgb,var(--benign) 16%,transparent);color:var(--benign-ink)}
+.err{font-size:11px;color:var(--warn);font-weight:600}
+.topline{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
+.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 14px;font-size:13px}
+.facts b{font-weight:600}
+svg text{font-family:var(--font);fill:var(--ink)} svg .m{fill:var(--muted)}
+.lbl{font-size:12px;color:var(--muted)}
+.sl{display:grid;grid-template-columns:minmax(120px,1.1fr) 2fr 70px;gap:10px;align-items:center;padding:5px 0}
+.sl input{width:100%;accent-color:var(--ink)}
+.sl output{font-family:var(--mono);font-size:12.5px;text-align:right}
+.thr{display:flex;align-items:center;gap:14px;max-width:640px;flex-wrap:wrap;margin-top:8px}.thr label{white-space:nowrap}.thr input{flex:1 1 200px;accent-color:var(--ink)}.thr output{font-family:var(--mono)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:13px} th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left} th{font-weight:600;color:var(--muted);font-size:12px}
+tr.sel td{font-weight:600;background:var(--soft)}
+.scroll{overflow-x:auto}
+.cm{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px;font-size:12.5px;align-items:stretch;max-width:360px}
+.cm div{padding:10px;text-align:center}
+.cm .c{background:var(--soft);border-radius:6px} .cm .c b{display:block;font-family:var(--mono);font-size:22px;font-weight:500}
+.cm .h{color:var(--muted);font-size:12px;display:flex;align-items:center;justify-content:center}
+.cm .bad b{color:var(--malign-ink)}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 8px;border-radius:5px;font-size:12px;z-index:20;display:none;max-width:240px}
+footer{color:var(--muted);font-size:12px}
+.np{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px}
+.np fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0;min-width:0}
+.np legend{font-size:12px;font-weight:600;color:var(--muted);padding:0 4px}
+.np label{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center;padding:3px 0;font-size:13px}
+.np input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);padding:4px 6px;font-family:var(--mono);font-size:12.5px}
+.np input.out{border-color:var(--warn)} .np input.bad{border-color:var(--malign)}
+.np-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media (max-width:800px){.np{grid-template-columns:1fr}}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);font:inherit;font-weight:600;padding:8px 14px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.tab{display:flex;flex-direction:column;gap:16px} .tab[hidden]{display:none}
+</style>
+
+<div class="wrap">
+<header>
+  <div><h1>Breast mass classifier</h1>
+  <p class="sub">Logistic regression on 21 nucleus measurements from fine-needle aspirate images.</p></div>
+</header>
+<div class="notice" role="note">Research prototype for a university case study. It supports a clinician's reading and does not replace pathology or any clinical decision.</div>
+
+<div class="tabs" role="tablist">
+  <button type="button" role="tab" id="t-new" aria-controls="tab-new" aria-selected="true">New patient</button>
+  <button type="button" role="tab" id="t-ev" aria-controls="tab-ev" aria-selected="false">Model evidence</button>
+</div>
+
+<div class="tab" id="tab-new" role="tabpanel" aria-labelledby="t-new">
+<section class="panel" aria-label="New patient prediction">
+  <h2>Predict a new patient</h2><p class="sub">Enter all 21 measurements, in the same units as the training data, then press Predict. Demonstration only, not for diagnosis.</p>
+  <form id="npform" novalidate>
+    <div class="np" id="npfields"></div>
+    <div class="np-actions"><button class="btn" type="submit">Predict</button><button class="btn" type="button" id="npcopy">Fill with example patient</button><button class="btn" type="button" id="npclear">Clear</button></div>
+  </form>
+  <div id="npout" aria-live="polite" style="margin-top:12px"></div>
+</section>
+
+</div>
+
+<div class="tab" id="tab-ev" role="tabpanel" aria-labelledby="t-ev" hidden>
+<p class="sub">How far the model can be trusted, checked on 114 patients it never saw during training. The threshold set here also applies to the New patient tab.</p>
+<section class="kpis" aria-label="Hold-out performance" id="kpis"></section>
+
+<section class="grid2" aria-label="Patient explorer">
+  <div class="panel">
+    <h2>Patients</h2><p class="sub">Sorted by predicted risk. Select one.</p>
+    <div class="chips" id="filters" role="group" aria-label="Filter patients"></div>
+    <div class="list" id="list" role="listbox" aria-label="Patient list"></div>
+  </div>
+  <div class="panel" id="detail"></div>
+</section>
+
+<section class="panel" aria-label="Threshold explorer">
+  <div class="topline"><div><h2>Where to draw the line</h2><p class="sub">Lowering the threshold finds more malignant tumours and raises false alarms. Move it and watch the hold-out results change.</p></div></div>
+  <div class="thr"><label for="thr">Flag as malignant at or above</label><input id="thr" type="range" min="0.05" max="0.95" step="0.01" value="0.5"><output id="thrv">0.50</output></div>
+  <div class="grid3" style="margin-top:10px">
+    <div id="cm"></div>
+    <div id="strip"></div>
+  </div>
+  <h2 style="margin-top:18px">Same check on all 569 patients (10-fold cross-validation, averaged over 5 repeats)</h2>
+  <p class="sub">The hold-out set has only 42 malignant cases, so one case moves recall by 2 points. This larger table is steadier.</p>
+  <div class="scroll"><table id="ttab"></table></div>
+</section>
+
+<section class="grid3" aria-label="Model overview">
+  <div class="panel"><h2>What the model relies on</h2><p class="sub">Effect of a one standard deviation increase, with a 95% bootstrap interval. Orange raises risk, blue lowers it.</p><div id="coefs"></div></div>
+  <div class="panel"><h2>Why this model</h2><p class="sub">Nested cross-validation F1 on the training set, then the untouched test set.</p><div class="scroll"><table id="mc"></table></div>
+  <p class="sub" style="margin-top:10px">Logistic regression matches the black-box models on accuracy and each of its numbers can be read off directly.</p></div>
+</section>
+</div>
+<footer>Data: Wisconsin Diagnostic Breast Cancer (Street, Wolberg and Mangasarian, 1993). Model trained on 455 patients, evaluated on 114.</footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const D = /*DATA*/;
+const $ = s => document.querySelector(s);
+const SUF = {mean:"average", se:"variability", worst:"worst"};
+function label(f){const i=f.lastIndexOf("_"); const b=f.slice(0,i).replace(/_/g," "); return b.charAt(0).toUpperCase()+b.slice(1)+" · "+SUF[f.slice(i+1)];}
+const logit = x => D.intercept + D.features.reduce((s,k)=>s+D.stats[k].coef*(x[k]-D.stats[k].mean)/D.stats[k].sd,0);
+const sig = z => 1/(1+Math.exp(-z));
+const fmt = (v,d=3)=>Number(v).toFixed(d);
+const pct = v => (v*100).toFixed(1)+"%";
+const cases = D.cases.map((c,i)=>({...c,i})).sort((a,b)=>b.p-a.p);
+const S = {sel:cases.find(c=>c.y===1&&c.p<.5)?.id ?? cases[0].id, thr:.5, filter:"all", over:{}};
+const T = D.metrics.test;
+const pred = (p) => p>=S.thr?1:0;
+const err = c => pred(c.p)!==c.y;
+
+// KPIs
+$("#kpis").innerHTML = [["F1 score",T.f1,"target above 0.95"],["Recall",T.recall,"malignant found"],["Precision",T.precision,"flagged that were malignant"],["AUC",T.auc,"ranking quality"],["Accuracy",T.acc,"114 patients"]]
+ .map(([n,v,s])=>`<div class="kpi"><b>${fmt(v,3)}</b><span>${n} · ${s}</span></div>`).join("");
+
+// Filters
+const FILTERS=[["all","All"],["flag","Flagged malignant"],["err","Errors"],["unc","Uncertain (20–80%)"]];
+$("#filters").innerHTML=FILTERS.map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${k===S.filter}">${l}</button>`).join("");
+$("#filters").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.filter=b.dataset.f;[...$("#filters").children].forEach(x=>x.setAttribute("aria-pressed",x===b));renderList();};
+function renderList(){
+  const f=cases.filter(c=>S.filter==="all"||(S.filter==="flag"&&pred(c.p))||(S.filter==="err"&&err(c))||(S.filter==="unc"&&c.p>.2&&c.p<.8));
+  $("#list").innerHTML=f.length?f.map(c=>`<button class="row" role="option" data-id="${c.id}" aria-selected="${c.id===S.sel}">
+    <span class="num">${c.id}</span>
+    <span class="bar" title="${pct(c.p)}"><i style="width:${c.p*100}%;background:${pred(c.p)?"var(--malign)":"var(--benign)"}"></i></span>
+    <span><span class="tag ${pred(c.p)?"m":"b"}">${pred(c.p)?"M":"B"}</span> ${err(c)?'<span class="err" title="Model and recorded diagnosis disagree">!</span>':""}</span></button>`).join("")
+    :`<p class="sub" style="padding:16px">No patients match this filter.</p>`;
+}
+$("#list").onclick=e=>{const b=e.target.closest(".row");if(!b)return;S.sel=+b.dataset.id;S.over={};renderList();renderDetail();};
+
+// Detail
+function renderDetail(){
+  const c=D.cases.find(x=>x.id===S.sel); const x={...c.x,...S.over};
+  const z=logit(x), p=sig(z), base=sig(logit(c.x));
+  const contrib=D.features.map(k=>({k,v:x[k],zs:(x[k]-D.stats[k].mean)/D.stats[k].sd,c:D.stats[k].coef*(x[k]-D.stats[k].mean)/D.stats[k].sd})).sort((a,b)=>Math.abs(b.c)-Math.abs(a.c));
+  const top=contrib.slice(0,8), mx=Math.max(...top.map(t=>Math.abs(t.c)),1);
+  const pr=p>=S.thr?"Malignant":"Benign", act=c.y?"Malignant":"Benign", unc=p>.2&&p<.8, wrong=(p>=S.thr?1:0)!==c.y;
+  const W=560,bx=210,bw=300;
+  const bars=top.map((t,i)=>{const y=i*28+4,w=Math.abs(t.c)/mx*(bw/2-8),x0=bx+bw/2;
+    return `<g data-tip="${label(t.k)}: ${fmt(t.v,4)} (${t.zs>=0?"+":""}${fmt(t.zs,1)} SD from average). Contribution ${t.c>=0?"+":""}${fmt(t.c,2)} log-odds"><rect x="0" y="${y-3}" width="${W}" height="26" fill="transparent"/>
+    <text x="0" y="${y+13}" font-size="12">${label(t.k)}</text>
+    <rect x="${t.c>=0?x0:x0-w}" y="${y+2}" width="${Math.max(w,1)}" height="14" rx="3" fill="${t.c>=0?"var(--malign)":"var(--benign)"}"/>
+    <text x="${t.c>=0?x0+w+6:x0-w-6}" y="${y+13}" font-size="11.5" text-anchor="${t.c>=0?"start":"end"}" class="m">${t.c>=0?"+":""}${fmt(t.c,2)}</text></g>`}).join("");
+  const SL=["radius_mean","radius_se","texture_mean","concave_points_worst","concavity_mean","symmetry_worst"];
+  const sliders=SL.map(k=>{const st=D.stats[k],step=(st.max-st.min)/400;return `<div class="sl"><label for="s_${k}">${label(k)}</label><input id="s_${k}" type="range" min="${st.min}" max="${st.max}" step="${step}" value="${x[k]}" data-k="${k}"><output id="o_${k}">${fmt(x[k],st.max>10?2:4)}</output></div>`}).join("");
+  const gx=v=>20+v*(W-40);
+  $("#detail").innerHTML=`
+   <div class="topline"><div><h2>Patient <span class="num">${c.id}</span></h2><p class="sub">Recorded diagnosis from the dataset: <b>${act}</b></p></div>
+     <div>${wrong?'<span class="tag" style="background:var(--warn-bg);color:var(--warn)">Model and record disagree</span>':'<span class="tag b" style="background:var(--soft);color:var(--muted)">Model and record agree</span>'}</div></div>
+   <div class="facts"><span>Predicted risk of malignancy <b class="num" style="font-size:18px">${pct(p)}</b></span><span>Reading at threshold ${fmt(S.thr,2)}: <span class="tag ${p>=S.thr?"m":"b"}">${pr}</span></span>${unc?'<span class="err">Close call, review manually</span>':""}</div>
+   <svg viewBox="0 0 ${W} 62" width="100%" role="img" aria-label="Predicted probability ${pct(p)} against threshold ${S.thr}">
+     <rect x="20" y="22" width="${W-40}" height="12" rx="6" fill="var(--soft)"/>
+     <rect x="${gx(.2)}" y="22" width="${gx(.8)-gx(.2)}" height="12" fill="var(--warn-bg)"/>
+     <line x1="${gx(S.thr)}" x2="${gx(S.thr)}" y1="14" y2="42" stroke="var(--ink)" stroke-width="2"/><text x="${gx(S.thr)}" y="10" font-size="11" text-anchor="middle" class="m">threshold</text>
+     <circle cx="${gx(p)}" cy="28" r="8" fill="${p>=S.thr?"var(--malign)":"var(--benign)"}" stroke="var(--surface)" stroke-width="2.5"/>
+     <text x="20" y="56" font-size="11" class="m">0% benign</text><text x="${W-20}" y="56" font-size="11" text-anchor="end" class="m">100% malignant</text>
+     <text x="${gx(.5)}" y="56" font-size="11" text-anchor="middle" class="m">shaded: 20–80% uncertain</text></svg>
+   <h2 style="margin-top:14px">What drove this prediction</h2><p class="sub">Eight largest contributions, in log-odds. Orange pushes towards malignant, blue towards benign. Hover for values.</p>
+   <svg viewBox="0 0 ${W} ${top.length*28+8}" width="100%" role="img" aria-label="Feature contributions" id="contrib">${bars}</svg>
+   <div class="topline" style="margin-top:12px"><div><h2>What if a measurement were different?</h2><p class="sub">Drag a slider. The probability is recomputed with the real model.</p></div>
+     <div><button class="btn" id="reset">Reset</button></div></div>
+   ${sliders}
+   <p class="facts" style="margin-top:8px">What-if risk: <b class="num">${pct(p)}</b> <span class="lbl">(original ${pct(base)})</span></p>`;
+  $("#reset").onclick=()=>{S.over={};renderDetail();};
+  document.querySelectorAll("#detail input[data-k]").forEach(el=>el.oninput=()=>{S.over[el.dataset.k]=+el.value;
+    const x2={...c.x,...S.over},p2=sig(logit(x2));const k=el.dataset.k;$("#o_"+k).textContent=fmt(+el.value,D.stats[k].max>10?2:4);
+    const keepFocus=el.id; renderDetail(); const n=document.getElementById(keepFocus); if(n)n.focus();});
+}
+
+// Threshold explorer
+function renderThr(){
+  let tp=0,fp=0,fn=0,tn=0; D.cases.forEach(c=>{const p=pred(c.p);if(p&&c.y)tp++;else if(p)fp++;else if(c.y)fn++;else tn++;});
+  const rec=tp/(tp+fn||1),prc=tp/(tp+fp||1),f1=2*prc*rec/((prc+rec)||1);
+  $("#thrv").textContent=fmt(S.thr,2);
+  $("#cm").innerHTML=`<div class="cm"><div></div><div class="h">Model: benign</div><div class="h">Model: malignant</div>
+    <div class="h">Truly benign</div><div class="c"><b>${tn}</b>cleared</div><div class="c ${fp?"bad":""}"><b>${fp}</b>false alarms</div>
+    <div class="h">Truly malignant</div><div class="c ${fn?"bad":""}"><b>${fn}</b>missed</div><div class="c"><b>${tp}</b>found</div></div>
+    <p class="facts" style="margin-top:12px"><span>Recall <b class="num">${fmt(rec,3)}</b></span><span>Precision <b class="num">${fmt(prc,3)}</b></span><span>F1 <b class="num">${fmt(f1,3)}</b></span></p>`;
+  const W=520,H=150,gx=v=>16+v*(W-32);
+  const dots=D.cases.map(c=>{const j=((c.id*9301+49297)%233280)/233280;const y=(c.y?40:104)+(j-.5)*38;
+    return `<circle cx="${gx(c.p)}" cy="${y}" r="4.2" fill="${c.y?"var(--malign)":"var(--benign)"}" fill-opacity=".75" stroke="${err(c)?"var(--ink)":"none"}" stroke-width="1.6" data-tip="Patient ${c.id}: ${pct(c.p)} (${c.y?"malignant":"benign"})"/>`}).join("");
+  $("#strip").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Predicted probabilities by true class">
+    <text x="16" y="44" font-size="11.5" class="m">Truly malignant</text><text x="${W-16}" y="108" font-size="11.5" text-anchor="end" class="m">Truly benign</text>
+    <line x1="16" x2="${W-16}" y1="72" y2="72" stroke="var(--line)"/>${dots}
+    <line x1="${gx(S.thr)}" x2="${gx(S.thr)}" y1="4" y2="146" stroke="var(--ink)" stroke-width="2"/>
+    <text x="${W-16}" y="144" font-size="11.5" text-anchor="end" class="m">circled = misclassified</text></svg>`;
+  document.querySelectorAll("#ttab tr[data-t]").forEach(r=>r.classList.toggle("sel",Math.abs(+r.dataset.t-S.thr)<.051&&Math.abs(+r.dataset.t-S.thr)===Math.min(...D.threshold_table.map(t=>Math.abs(t.threshold-S.thr)))));
+}
+$("#thr").oninput=e=>{S.thr=+e.target.value;renderList();renderDetail();renderThr();};
+$("#ttab").innerHTML=`<tr><th>Threshold</th><th>Recall</th><th>Precision</th><th>Specificity</th><th>Missed</th><th>False alarms</th></tr>`+D.threshold_table.map(t=>`<tr data-t="${t.threshold}"><td class="num">${fmt(t.threshold,2)}</td><td class="num">${fmt(t.recall,3)}</td><td class="num">${fmt(t.precision,3)}</td><td class="num">${fmt(t.specificity,3)}</td><td class="num">${t.fn}</td><td class="num">${t.fp}</td></tr>`).join("");
+
+// Coefficients
+(function(){const c=D.coef.slice(0,14),W=520,bx=190,bw=300,m=Math.max(...c.map(r=>Math.max(Math.abs(r.lo),Math.abs(r.hi)))),sx=v=>bx+bw/2+v/m*(bw/2-6);
+ $("#coefs").innerHTML=`<svg viewBox="0 0 ${W} ${c.length*26+22}" width="100%" role="img" aria-label="Model coefficients"><line x1="${sx(0)}" x2="${sx(0)}" y1="0" y2="${c.length*26+4}" stroke="var(--muted)"/>`+
+ c.map((r,i)=>{const y=i*26+12;return `<g data-tip="${label(r.feature)}: ${r.coef>0?"+":""}${fmt(r.coef,2)} (95% ${fmt(r.lo,2)} to ${fmt(r.hi,2)}) log-odds per SD"><rect x="0" y="${y-12}" width="${W}" height="24" fill="transparent"/><text x="0" y="${y+4}" font-size="12">${label(r.feature)}</text>
+  <line x1="${sx(r.lo)}" x2="${sx(r.hi)}" y1="${y}" y2="${y}" stroke="var(--muted)" stroke-width="2" stroke-opacity=".6"/><circle cx="${sx(r.coef)}" cy="${y}" r="5.5" fill="${r.coef>0?"var(--malign)":"var(--benign)"}" stroke="var(--surface)" stroke-width="2"/></g>`}).join("")+
+ `<text x="${sx(0)}" y="${c.length*26+16}" font-size="11" text-anchor="middle" class="m">0 = no effect</text></svg>`;})();
+// Model comparison
+$("#mc").innerHTML=`<tr><th>Model</th><th>CV F1</th><th>Test F1</th><th>Test recall</th></tr>`+D.model_comparison.map(m=>`<tr class="${m.model.startsWith("LR-L2 (corr")?"sel":""}"><td>${m.model}</td><td class="num">${fmt(m.cv_f1,3)} ± ${fmt(m.cv_f1_sd,3)}</td><td class="num">${fmt(m.test_f1,3)}</td><td class="num">${fmt(m.test_recall,3)}</td></tr>`).join("");
+// New patient
+const NPG=[["mean","Average"],["se","Variability (standard error)"],["worst","Worst"]];
+$("#npfields").innerHTML=NPG.map(([g,t])=>`<fieldset><legend>${t}</legend>${D.features.filter(k=>k.endsWith("_"+g)).map(k=>`<label>${label(k).split(" · ")[0]}<input type="number" step="any" min="0" id="np_${k}" data-np="${k}" title="Range in the data: ${D.stats[k].min} to ${D.stats[k].max}"></label>`).join("")}</fieldset>`).join("");
+let npDone=false;
+function renderNew(){
+  const x={}, missing=[], outside=[];
+  D.features.forEach(k=>{const el=$("#np_"+k), v=el.value===""?NaN:Number(el.value), st=D.stats[k];
+    el.classList.remove("out","bad");
+    if(!Number.isFinite(v)||v<0){missing.push(label(k));el.classList.add("bad");return;}
+    if(v<st.min||v>st.max){outside.push(`${label(k)} (${st.min} to ${st.max})`);el.classList.add("out");}
+    x[k]=v;});
+  if(missing.length){$("#npout").innerHTML=`<p class="err">No prediction. ${missing.length} value(s) missing or negative: ${missing.join(", ")}.</p>`;return;}
+  const p=sig(logit(x)), m=p>=S.thr;
+  const top=D.features.map(k=>({k,c:D.stats[k].coef*(x[k]-D.stats[k].mean)/D.stats[k].sd})).sort((a,b)=>Math.abs(b.c)-Math.abs(a.c)).slice(0,8);
+  $("#npout").innerHTML=`<div class="facts"><span>Predicted risk of malignancy <b class="num" style="font-size:22px">${pct(p)}</b></span><span>Reading at threshold ${fmt(S.thr,2)}: <span class="tag ${m?"m":"b"}">${m?"Malignant":"Benign"}</span></span>${p>.2&&p<.8?'<span class="err">Close call, review manually</span>':""}</div>
+    ${outside.length?`<p class="err">Outside the range of the data, so treat this result with caution: ${outside.join("; ")}.</p>`:""}
+    <p class="sub">Eight largest contributions, in log-odds. Plus pushes towards malignant, minus towards benign.</p>
+    <div class="scroll"><table style="max-width:460px"><tr><th>Measurement</th><th>Contribution</th></tr>${top.map(t=>`<tr><td>${label(t.k)}</td><td class="num" style="color:var(--${t.c>=0?"malign":"benign"}-ink)">${t.c>=0?"+":""}${fmt(t.c,2)}</td></tr>`).join("")}</table></div>`;
+}
+$("#npform").onsubmit=e=>{e.preventDefault();npDone=true;renderNew();};
+$("#npcopy").onclick=()=>{const c=D.cases.find(y=>y.id===S.sel);D.features.forEach(k=>{$("#np_"+k).value=c.x[k];});npDone=true;renderNew();};
+const npReset=()=>{npDone=false;$("#npout").innerHTML="";document.querySelectorAll("[data-np]").forEach(el=>el.classList.remove("out","bad"));};
+$("#npclear").onclick=()=>{$("#npform").reset();npReset();};
+$("#npform").addEventListener("input",npReset);
+$("#thr").addEventListener("input",()=>{if(npDone)renderNew();});
+// Tabs
+document.querySelectorAll('[role="tab"]').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('[role="tab"]').forEach(o=>{const on=o===t;o.setAttribute("aria-selected",on);$("#"+o.getAttribute("aria-controls")).hidden=!on;});
+});
+// Tooltip
+const tip=$("#tip");document.addEventListener("mousemove",e=>{const t=e.target.closest("[data-tip]");if(!t){tip.style.display="none";return}tip.textContent=t.dataset.tip;tip.style.display="block";tip.style.left=Math.min(e.clientX+12,innerWidth-250)+"px";tip.style.top=(e.clientY+14)+"px"});
+renderList();renderDetail();renderThr();
+document.querySelector(`.row[data-id="${S.sel}"]`)?.scrollIntoView({block:"nearest"});
+</script>

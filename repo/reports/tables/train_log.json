@@ -1,0 +1,31 @@
+{
+ "n_train": 455,
+ "n_test": 114,
+ "test_malignant": 42,
+ "train_malignant": 170,
+ "l1_nonzero": 14,
+ "corr_filtered_n": 21,
+ "corr_filtered_features": [
+  "radius_mean",
+  "texture_mean",
+  "smoothness_mean",
+  "compactness_mean",
+  "concavity_mean",
+  "symmetry_mean",
+  "fractal_dimension_mean",
+  "radius_se",
+  "texture_se",
+  "smoothness_se",
+  "compactness_se",
+  "concavity_se",
+  "concave_points_se",
+  "symmetry_se",
+  "fractal_dimension_se",
+  "smoothness_worst",
+  "compactness_worst",
+  "concavity_worst",
+  "concave_points_worst",
+  "symmetry_worst",
+  "fractal_dimension_worst"
+ ]
+}

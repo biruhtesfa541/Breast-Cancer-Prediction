@@ -1,0 +1,176 @@
+{
+ "final": "LR-L2 (corr-filtered)",
+ "C": 0.3,
+ "n_features": 21,
+ "features": [
+  "radius_mean",
+  "texture_mean",
+  "smoothness_mean",
+  "compactness_mean",
+  "concavity_mean",
+  "symmetry_mean",
+  "fractal_dimension_mean",
+  "radius_se",
+  "texture_se",
+  "smoothness_se",
+  "compactness_se",
+  "concavity_se",
+  "concave_points_se",
+  "symmetry_se",
+  "fractal_dimension_se",
+  "smoothness_worst",
+  "compactness_worst",
+  "concavity_worst",
+  "concave_points_worst",
+  "symmetry_worst",
+  "fractal_dimension_worst"
+ ],
+ "test": {
+  "tn": 72,
+  "fp": 0,
+  "fn": 2,
+  "tp": 40,
+  "acc": 0.9824561403508771,
+  "f1": 0.975609756097561,
+  "recall": 0.9523809523809523,
+  "precision": 1.0,
+  "auc": 0.996031746031746,
+  "ap": 0.9947089947089948,
+  "brier": 0.021423476049672516,
+  "mcc": 0.962621902223779,
+  "specificity": 1.0
+ },
+ "train_f1": 0.9820359281437125,
+ "test_ci": {
+  "f1": [
+   0.9333333333333333,
+   1.0
+  ],
+  "recall": [
+   0.875,
+   1.0
+  ],
+  "precision": [
+   1.0,
+   1.0
+  ]
+ },
+ "oof": {
+  "f1": 0.9691211401425178,
+  "recall": 0.9622641509433962,
+  "precision": 0.9760765550239234,
+  "auc": 0.9936182019977802,
+  "fn": 8,
+  "fp": 5,
+  "acc": 0.9771528998242531
+ },
+ "n_err": 13,
+ "err_prob_summary": {
+  "count": {
+   "FN": 8.0,
+   "FP": 5.0
+  },
+  "mean": {
+   "FN": 0.173,
+   "FP": 0.564
+  },
+  "std": {
+   "FN": 0.151,
+   "FP": 0.042
+  },
+  "min": {
+   "FN": 0.012,
+   "FP": 0.521
+  },
+  "25%": {
+   "FN": 0.11,
+   "FP": 0.523
+  },
+  "50%": {
+   "FN": 0.132,
+   "FP": 0.563
+  },
+  "75%": {
+   "FN": 0.181,
+   "FP": 0.597
+  },
+  "max": {
+   "FN": 0.48,
+   "FP": 0.614
+  }
+ },
+ "uncertain_band": {
+  "n": 56,
+  "errors": 7,
+  "all_errors": 13
+ },
+ "intercept": -0.7479131078304391,
+ "rank_corr_LR_RF": 0.4558398220244716,
+ "top5_overlap_LR_RF": 1,
+ "top5_perm": {
+  "Logistic regression": [
+   "radius_mean",
+   "concave_points_worst",
+   "symmetry_worst",
+   "radius_se",
+   "texture_mean"
+  ],
+  "Random forest": [
+   "area_worst",
+   "concave_points_worst",
+   "radius_worst",
+   "perimeter_worst",
+   "area_se"
+  ],
+  "Gradient boosting": [
+   "concave_points_worst",
+   "area_worst",
+   "concavity_worst",
+   "area_se",
+   "perimeter_worst"
+  ]
+ },
+ "tree_rules": "|--- perimeter_worst <= 0.14\n|   |--- concave_points_worst <= 0.67\n|   |   |--- class: 0\n|   |--- concave_points_worst >  0.67\n|   |   |--- class: 1\n|--- perimeter_worst >  0.14\n|   |--- texture_mean <= -1.04\n|   |   |--- class: 0\n|   |--- texture_mean >  -1.04\n|   |   |--- class: 1\n",
+ "learning_curve": {
+  "n": [
+   54,
+   98,
+   143,
+   187,
+   231,
+   275,
+   319,
+   364
+  ],
+  "train": [
+   0.9545478375632095,
+   0.948111990748977,
+   0.9656464970359491,
+   0.9731309285047516,
+   0.9719062488384708,
+   0.9754526328942467,
+   0.9787457883724695,
+   0.9798250300437475
+  ],
+  "cv": [
+   0.9061403192135771,
+   0.9339213098076232,
+   0.9397393124873371,
+   0.9464712248535779,
+   0.9511036562187456,
+   0.9547519754170326,
+   0.9580985918688709,
+   0.9609066857866339
+  ],
+  "cv_sd": [
+   0.027029405199884535,
+   0.02498145325672097,
+   0.013600459858643384,
+   0.021585820904209,
+   0.02351950093781731,
+   0.01047936893310998,
+   0.01503284420684202,
+   0.01544820761797811
+  ]
+ }
+}

@@ -1,0 +1,70 @@
+{
+ "raw_shape": [
+  569,
+  33
+ ],
+ "empty_columns": [
+  "Unnamed: 32"
+ ],
+ "missing_values": 0,
+ "duplicate_rows": 0,
+ "duplicate_ids": 0,
+ "dtypes_numeric": true,
+ "nonpositive_values": 78,
+ "zero_concavity": 13,
+ "class_counts": {
+  "B": 357,
+  "M": 212
+ },
+ "rows_with_any_outlier": 171,
+ "outlier_cells": 608,
+ "outlier_cells_pct": 3.56,
+ "outlier_rows_malignant_share": 0.667,
+ "n_skew_gt1": 22,
+ "corr_radius_area_mean": 0.987,
+ "top_corr_target": {
+  "concave_points_worst": 0.794,
+  "perimeter_worst": 0.783,
+  "concave_points_mean": 0.777,
+  "radius_worst": 0.776,
+  "perimeter_mean": 0.743,
+  "area_worst": 0.734,
+  "radius_mean": 0.73,
+  "area_mean": 0.709
+ },
+ "n_sig_features_p001": 26,
+ "pairs_r_gt_0.9": 21,
+ "pairs_r_gt_0.95": 15,
+ "top_pairs": [
+  [
+   "radius_mean",
+   "perimeter_mean",
+   0.998
+  ],
+  [
+   "radius_worst",
+   "perimeter_worst",
+   0.994
+  ],
+  [
+   "radius_mean",
+   "area_mean",
+   0.987
+  ],
+  [
+   "perimeter_mean",
+   "area_mean",
+   0.987
+  ],
+  [
+   "radius_worst",
+   "area_worst",
+   0.984
+  ],
+  [
+   "perimeter_worst",
+   "area_worst",
+   0.978
+  ]
+ ]
+}
